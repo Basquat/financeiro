@@ -99,14 +99,19 @@ export function useAuthBootstrap() {
       return;
     }
     let alive = true;
-    authService
-      .me()
-      .then((user) => alive && setUser(user))
-      .catch(() => {
-        if (!alive) return;
-        tokenStore.clear();
-        setStatus('anonymous');
-      });
+    // A slow or waking server must not log anyone out: 401/403 already logs out (api interceptor);
+    // anything else (timeout, 5xx, offline) keeps the token and tries again.
+    const load = (attempt: number) =>
+      authService
+        .me()
+        .then((user) => alive && setUser(user))
+        .catch((e) => {
+          if (!alive || !tokenStore.get()) return;
+          const status = (e as { response?: { status?: number } })?.response?.status;
+          if (status === 401 || status === 403) return;
+          setTimeout(() => alive && load(attempt + 1), Math.min(1000 * 2 ** attempt, 10_000));
+        });
+    load(0);
     return () => {
       alive = false;
     };
@@ -118,7 +123,8 @@ export function useAuth() {
   return {
     user,
     status,
-    isLocked: status === 'authenticated' && !!user?.pinEnabled && pinOnDevice() && !unlocked,
+    // With a PIN on this device the PIN screen shows at once, while the session check runs behind it.
+    isLocked: pinOnDevice() && !unlocked && (status === 'loading' || (status === 'authenticated' && !!user?.pinEnabled)),
     isLoading: status === 'loading',
     isAuthenticated: status === 'authenticated',
   };

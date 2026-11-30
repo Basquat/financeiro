@@ -45,6 +45,17 @@ public class AccountService {
         return Math.round(transactionRepository.sumByAccountId(accountId) * 100.0) / 100.0;
     }
 
+    /** Balances of many accounts in one query (accounts without entries → 0). */
+    public java.util.Map<Long, Double> balancesOf(List<Account> accounts) {
+        java.util.Map<Long, Double> out = new java.util.HashMap<>();
+        accounts.forEach(a -> out.put(a.getId(), 0.0));
+        if (out.isEmpty()) return out;
+        for (Object[] row : transactionRepository.sumByAccountIds(out.keySet())) {
+            out.put((Long) row[0], Math.round(((Number) row[1]).doubleValue() * 100.0) / 100.0);
+        }
+        return out;
+    }
+
     public List<Account> getUserAccounts(Long userId) {
         return accountRepository.findByOwnersId(userId);
     }

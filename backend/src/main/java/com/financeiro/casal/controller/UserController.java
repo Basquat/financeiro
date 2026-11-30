@@ -31,7 +31,7 @@ public class UserController {
 
     @GetMapping("/me")
     public ResponseEntity<?> me(@AuthenticationPrincipal User user) {
-        return ResponseEntity.ok(UserDTO.from(userService.getById(user.getId())));
+        return ResponseEntity.ok(UserDTO.from(user)); // the auth filter loaded it fresh for this request
     }
 
     @PutMapping("/me/salary")

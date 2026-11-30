@@ -1,21 +1,21 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { useAuth, useAuthBootstrap } from '@/hooks/useAuth';
 import { ModalHost } from '@/components/modals/ModalHost';
 import { Spinner } from '@/components/ui/primitives';
-import Accounts from '@/pages/Accounts';
-import Assistente from '@/pages/Assistente';
+const Accounts = lazy(() => import('@/pages/Accounts'));
+const Assistente = lazy(() => import('@/pages/Assistente'));
 import Dashboard from '@/pages/Dashboard';
-import Importar from '@/pages/Importar';
-import Legal from '@/pages/Legal';
+const Importar = lazy(() => import('@/pages/Importar'));
+const Legal = lazy(() => import('@/pages/Legal'));
 import Login from '@/pages/Login';
 import PinLogin from '@/pages/PinLogin';
 import { scheduleDailyReminders } from '@/lib/notify';
-import Planejar from '@/pages/Planejar';
-import Profile from '@/pages/Profile';
-import Transactions from '@/pages/Transactions';
+const Planejar = lazy(() => import('@/pages/Planejar'));
+const Profile = lazy(() => import('@/pages/Profile'));
+const Transactions = lazy(() => import('@/pages/Transactions'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,12 +42,13 @@ function Shell() {
     if (isAuthenticated) void scheduleDailyReminders();
   }, [isAuthenticated]);
 
+  if (isLocked) return <PinLogin />; // before the splash: the PIN screen needs no server
   if (isLoading) return <Splash />;
-  if (isLocked) return <PinLogin />;
 
   if (!isAuthenticated) {
     const pinEnabled = typeof window !== 'undefined' && localStorage.getItem('financeiro.pin_enabled') === 'true';
     return (
+      <Suspense fallback={<Splash />}>
       <Routes>
         <Route path="/termos" element={<Legal kind="termos" />} />
         <Route path="/privacidade" element={<Legal kind="privacidade" />} />
@@ -58,11 +59,13 @@ function Shell() {
           element={<Navigate to={pinEnabled ? '/pin-login' : '/login'} replace />}
         />
       </Routes>
+      </Suspense>
     );
   }
 
   return (
     <>
+      <Suspense fallback={<Splash />}>
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/transactions" element={<Transactions />} />
@@ -75,6 +78,7 @@ function Shell() {
         <Route path="/privacidade" element={<Legal kind="privacidade" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       <ModalHost />
     </>
   );
