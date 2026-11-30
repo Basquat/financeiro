@@ -15,8 +15,8 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    // A session stays open until logout (the PIN guards the device); "trust 30 days" caps it on shared devices.
-    static final long FOREVER_MS = 3650L * 24 * 60 * 60 * 1000;
+    // 90 days, then password or PIN again (a stolen token can't live forever); "trust 30 days" caps it on shared devices.
+    static final long SESSION_MS = 90L * 24 * 60 * 60 * 1000;
     static final long TRUST_30_DAYS_MS = 30L * 24 * 60 * 60 * 1000;
 
     private final SecretKey key;
@@ -35,12 +35,13 @@ public class JwtService {
     }
 
     public String generateToken(User user, boolean only30Days) {
-        long expirationMs = only30Days ? TRUST_30_DAYS_MS : FOREVER_MS;
+        long expirationMs = only30Days ? TRUST_30_DAYS_MS : SESSION_MS;
         Date now = new Date();
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("uid", user.getId())
                 .claim("name", user.getName())
+                .claim("tv", user.tokenVersionOrZero())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
@@ -53,7 +54,10 @@ public class JwtService {
 
     public boolean isTokenValid(String token, User user) {
         try {
-            return extractUsername(token).equals(user.getEmail()) && !isExpired(token);
+            // tokens from before "tv" existed carry none → version 0, so current sessions survive the deploy
+            Integer tv = extractClaim(token, c -> c.get("tv", Integer.class));
+            return extractUsername(token).equals(user.getEmail()) && !isExpired(token)
+                    && (tv == null ? 0 : tv) == user.tokenVersionOrZero();
         } catch (Exception e) {
             return false;
         }

@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -52,5 +53,20 @@ class AccountCodesTest {
         json("/api/auth/reset", "{\"email\":\"" + e + "\",\"code\":\"" + code("RESET") + "\",\"newPassword\":\"Nova@12345\"}", 200);
         json("/api/auth/login", "{\"email\":\"" + e + "\",\"password\":\"Teste@1234\"}", 401);
         json("/api/auth/login", "{\"email\":\"" + e + "\",\"password\":\"Nova@12345\"}", 200);
+    }
+
+    @Test
+    void passwordResetKillsOldSessions() throws Exception {
+        String e = "r" + UUID.randomUUID().toString().substring(0, 8) + "@t.app";
+        json("/api/auth/register", "{\"name\":\"U\",\"email\":\"" + e + "\",\"password\":\"Teste@1234\"}", 200);
+        String body = mvc.perform(post("/api/auth/verify").contentType("application/json")
+                        .content("{\"email\":\"" + e + "\",\"code\":\"" + code("VERIFY") + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String stolen = body.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + stolen)).andExpect(status().isOk());
+
+        json("/api/auth/forgot", "{\"email\":\"" + e + "\"}", 200);
+        json("/api/auth/reset", "{\"email\":\"" + e + "\",\"code\":\"" + code("RESET") + "\",\"newPassword\":\"Nova@12345\"}", 200);
+        mvc.perform(get("/api/users/me").header("Authorization", "Bearer " + stolen)).andExpect(status().isForbidden());
     }
 }

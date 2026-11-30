@@ -141,7 +141,7 @@ public class AssistantService {
     @Value("${app.ai.server-provider:google}") private String serverProvider;
     @Value("${app.ai.server-model:gemini-2.5-flash-lite}") private String serverModel;
     @Value("${app.ai.daily-limit:30}") private int dailyLimit;
-    @Value("${app.ai.owner-email:joaodan.lisboa@gmail.com}") private String ownerEmail;
+    @Value("${app.ai.owner-email:}") private String ownerEmail; // AI_OWNER_EMAIL; empty = assistant off for everyone
     // ponytail: in-memory per-user counter, resets on restart and isn't shared across instances; move to the DB if we scale out.
     private final java.util.Map<Long, long[]> quota = new java.util.concurrent.ConcurrentHashMap<>();
 
