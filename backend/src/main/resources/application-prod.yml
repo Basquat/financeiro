@@ -7,6 +7,13 @@ spring:
     url: ${SPRING_DATASOURCE_URL:${SUPABASE_DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}}}
     username: ${DB_USER:${SUPABASE_DB_USER:postgres}}
     password: ${DB_PASSWORD:${SUPABASE_DB_PASSWORD:postgres}}
+    # Neon (free) bills compute while any connection is busy and only suspends after 5 idle minutes.
+    # Hikari's default kept 10 connections open and pinged them every 2 min, so the DB never slept and
+    # burned the monthly quota. Now idle connections close after 30 s and nothing pings them.
+    hikari:
+      minimum-idle: 0
+      idle-timeout: 30000
+      keepalive-time: 0
   jpa:
     hibernate:
       # Hibernate builds and updates the schema (no migration tool).
@@ -18,6 +25,9 @@ spring:
 management:
   health:
     mail:
+      enabled: false
+    # UptimeRobot pings the health endpoint; checking the DB there would wake Neon on every ping.
+    db:
       enabled: false
 
 logging:
