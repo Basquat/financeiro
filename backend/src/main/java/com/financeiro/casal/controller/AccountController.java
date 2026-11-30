@@ -26,8 +26,9 @@ public class AccountController {
     @GetMapping
     public ResponseEntity<?> getMyAccounts(@AuthenticationPrincipal User currentUser) {
         try {
-            List<AccountDTO> dtos = accountService.getUserAccounts(currentUser.getId()).stream()
-                    .map(this::toDTO).toList();
+            List<Account> accounts = accountService.getUserAccounts(currentUser.getId());
+            var balances = accountService.balancesOf(accounts);
+            List<AccountDTO> dtos = accounts.stream().map(a -> toDTO(a, balances.get(a.getId()))).toList();
             return ResponseEntity.ok(dtos);
         } catch (Exception e) {
             return ApiErrorHandler.badRequest(e);
@@ -74,11 +75,15 @@ public class AccountController {
     }
 
     private AccountDTO toDTO(Account account) {
+        return toDTO(account, accountService.balanceOf(account.getId()));
+    }
+
+    private AccountDTO toDTO(Account account, double balance) {
         return AccountDTO.builder()
                 .id(account.getId())
                 .name(account.getName())
                 .isJoint(account.getIsJoint())
-                .currentBalance(accountService.balanceOf(account.getId()))
+                .currentBalance(balance)
                 .creditCard(Boolean.TRUE.equals(account.getCreditCard()))
                 .closingDay(account.getClosingDay())
                 .dueDay(account.getDueDay())

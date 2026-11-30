@@ -8,7 +8,10 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.resource.PathResourceResolver;
 
+import org.springframework.http.CacheControl;
+
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Serves the built React app (copied into classpath:/static during the Maven build)
@@ -19,7 +22,13 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(@NonNull ResourceHandlerRegistry registry) {
+        // Vite puts a content hash in every asset name: the phone keeps them for a year and never asks again.
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("classpath:/static/assets/")
+                .setCacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable());
+        // index.html (and SPA routes) must always be revalidated, or a deploy wouldn't reach anyone.
         registry.addResourceHandler("/**")
+                .setCacheControl(CacheControl.noCache())
                 .addResourceLocations("classpath:/static/")
                 .resourceChain(true)
                 .addResolver(new SpaResourceResolver());
