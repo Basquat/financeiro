@@ -41,6 +41,7 @@ public class JwtService {
                 .subject(user.getEmail())
                 .claim("uid", user.getId())
                 .claim("name", user.getName())
+                .claim("tv", user.tokenVersionOrZero())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))
                 .signWith(key)
@@ -53,7 +54,10 @@ public class JwtService {
 
     public boolean isTokenValid(String token, User user) {
         try {
-            return extractUsername(token).equals(user.getEmail()) && !isExpired(token);
+            // tokens from before "tv" existed carry none → version 0, so current sessions survive the deploy
+            Integer tv = extractClaim(token, c -> c.get("tv", Integer.class));
+            return extractUsername(token).equals(user.getEmail()) && !isExpired(token)
+                    && (tv == null ? 0 : tv) == user.tokenVersionOrZero();
         } catch (Exception e) {
             return false;
         }

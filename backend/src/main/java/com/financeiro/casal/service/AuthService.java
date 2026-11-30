@@ -30,6 +30,7 @@ public class AuthService {
 
     private static final int MAX_FAILURES = 5;
     private static final long WINDOW_SECONDS = 15 * 60;
+    static int MAX_TRACKED = 10_000; // non-final so a test can shrink it
     // ponytail: in-memory per instance (one container today); move to a DB/Redis table if it ever scales out
     private final Map<String, long[]> failures = new ConcurrentHashMap<>();
 
@@ -40,6 +41,7 @@ public class AuthService {
             if (!AccountCodeService.unverified(old)) throw new RuntimeException("Email already registered");
             // someone signed up with this address and never confirmed it: the real owner takes it over
             old.setPassword(passwordEncoder.encode(password));
+            old.revokeSessions();
             old.setName(name);
             return userRepository.save(old);
         }
@@ -67,7 +69,11 @@ public class AuthService {
     /** Records a failure; returns true once the key reached the limit. */
     public boolean recordFailure(String key) {
         long now = Instant.now().getEpochSecond();
-        if (failures.size() > 10_000) failures.clear(); // bound memory under credential-stuffing
+        // bound memory under credential-stuffing: drop only expired entries; still full → refuse (never reset live counters)
+        if (failures.size() > MAX_TRACKED) failures.values().removeIf(old -> now - old[1] >= WINDOW_SECONDS);
+        if (failures.size() > MAX_TRACKED && !failures.containsKey(key)) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Muitas tentativas. Aguarde 15 minutos e tente de novo.");
+        }
         long[] f = failures.compute(key, (k, old) -> old == null || now - old[1] >= WINDOW_SECONDS
                 ? new long[]{1, now} : new long[]{old[0] + 1, old[1]});
         return f[0] >= MAX_FAILURES;

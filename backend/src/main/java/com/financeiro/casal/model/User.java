@@ -90,6 +90,18 @@ public class User implements UserDetails {
     @Column(name = "pin_enabled")
     private Boolean pinEnabled = false;
 
+    /** Bumped on password reset: every token issued before it stops working. null = 0. */
+    @Column(name = "token_version")
+    private Integer tokenVersion;
+
+    public int tokenVersionOrZero() {
+        return tokenVersion == null ? 0 : tokenVersion;
+    }
+
+    public void revokeSessions() {
+        tokenVersion = tokenVersionOrZero() + 1;
+    }
+
     /** null = account created before verification existed, counts as verified. */
     private Boolean emailVerified;
 

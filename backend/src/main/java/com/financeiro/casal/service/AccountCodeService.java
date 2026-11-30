@@ -97,6 +97,7 @@ public class AccountCodeService {
         User u = find(email);
         consume(u, RESET, code);
         u.setPassword(encoder.encode(newPassword));
+        u.revokeSessions(); // a stolen token dies with the old password
         u.setEmailVerified(true); // the code proves mailbox ownership
         users.save(u);
     }
